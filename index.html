@@ -45,8 +45,8 @@
 
     canvas {
       display: block;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       cursor: grab;
       touch-action: none;
     }
@@ -193,6 +193,19 @@
     input[type="range"] {
       accent-color: #e894ff;
     }
+
+    /* Phones: full-width dock, buttons in two rows of four, eye button moved to the top */
+    @media (max-width: 767px) {
+      #controlDock { left: 8px; right: 8px; max-width: none; transform: none; }
+      #themeSwatches { width: 100%; justify-content: space-evenly; padding: 2px 0; }
+      #dockActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+      #dockActions > button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; white-space: nowrap; }
+      #dockActions > button.hidden { display: none; }
+      #cinemaBtn { top: calc(12px + var(--safe-top)); bottom: auto !important; right: 10px; }
+      #headerUI { padding-left: 56px; padding-right: 56px; }
+      #flowerCard:not(.moved), #studioDrawer:not(.moved), #exportMenu:not(.moved) { bottom: calc(190px + var(--safe-bottom)); }
+      #studioDrawer { max-height: 56vh; }
+    }
   </style>
 </head>
 <body>
@@ -219,7 +232,7 @@
       A living garden PSPSPS just for you
     </p>
     <div id="discoveryPill" class="mt-2 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] tracking-wider text-pink-100/90 backdrop-blur-md">
-      nyum <span id="discoveredCount">0</span> / <span id="totalNotesCount">12</span> notes discovered
+       <span id="discoveredCount">0</span> / <span id="totalNotesCount">12</span> nyums discovered
     </div>
   </header>
 
@@ -389,7 +402,7 @@
           <button class="swatch-btn w-5 h-5 rounded-full" data-wrap="lavenderMist" title="Lavender Mist" style="background: linear-gradient(135deg, #ddd6fe, #8b6ec9);"></button>
           <button class="swatch-btn w-5 h-5 rounded-full" data-wrap="silverGrey" title="Silver Pearl Grey" style="background: linear-gradient(135deg, #e2e8f0, #7c899c);"></button>
           <button id="randomWrapBtn" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-medium text-pink-100 transition-colors" title="Generate a Random Wrap Color">
-            nyum Random
+            nyum random
           </button>
         </div>
       </div>
@@ -562,7 +575,7 @@
     </select>
 
     <!-- Action Buttons -->
-    <div class="flex items-center gap-1.5">
+    <div id="dockActions" class="flex items-center gap-1.5">
       <button id="moveBtn" class="pill-btn px-2.5 py-1 rounded-xl text-[11px] font-medium text-white/85 border border-white/10" title="Drag to move the garden" aria-pressed="false">
         ✥ Move
       </button>
@@ -679,7 +692,7 @@
       function encodeGiftPayload(obj) {
         try {
           const json = JSON.stringify(obj);
-          return btoa(unescape(encodeURIComponent(json)));
+          return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         } catch {
           return '';
         }
@@ -687,7 +700,7 @@
 
       function decodeGiftPayload(str) {
         try {
-          const json = decodeURIComponent(escape(atob(str)));
+          const json = decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/').replace(/ /g, '+'))));
           return JSON.parse(json);
         } catch {
           return null;
@@ -966,7 +979,7 @@
       let reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let isTabPaused = false;
       let giftRecipient = '';
-      let giftDateStr = new Date().toISOString().slice(0, 10);
+      let giftDateStr = new Date().toLocaleDateString('en-CA');
 
       let rotY = 0.25;
       let rotX = 0.22;
@@ -1500,7 +1513,7 @@
       }
 
       function renderFlower(fl, theme, timeSec) {
-        const rawG = clamp((globalGrowth - fl.delay) / (1 - fl.delay * 0.65), 0, 1) * fl.localGrowth;
+        const rawG = clamp((globalGrowth - fl.delay) / (1 - fl.delay), 0, 1) * fl.localGrowth;
         if (rawG <= 0.01) return;
 
         const stemG = easeOutCubic(clamp(rawG * 1.45, 0, 1));
@@ -1797,7 +1810,7 @@
 
       function render(now) {
         requestAnimationFrame(render);
-        if (isTabPaused) return;
+        if (isTabPaused || now - lastTime < 10) return;
 
         const dt = Math.min((now - lastTime) * 0.001, 0.05);
         lastTime = now;
@@ -2779,6 +2792,7 @@
         if (!selectedFlower) return;
         const txt = document.getElementById('editMsgInput').value.trim();
         if (txt) {
+          pushHistory();
           selectedFlower.secretMsg = txt;
           document.getElementById('cardSecretMsg').textContent = `"${txt}"`;
         }
@@ -2943,6 +2957,10 @@
         const k = e.key.toLowerCase();
         if (MOVE_KEYS.includes(k)) { e.preventDefault(); heldKeys.add(k); }
         else if (k === '0') recenterView();
+        else if (k === 'escape') {
+          closeFlowerCard();
+          ['studioDrawer', 'exportMenu'].forEach(id => document.getElementById(id).classList.add('opacity-0', 'pointer-events-none', 'translate-y-3'));
+        }
         else if (k === '+' || k === '=') zoomAt(targetZoom * 1.15, width / 2, height / 2);
         else if (k === '-') zoomAt(targetZoom / 1.15, width / 2, height / 2);
       });
@@ -2998,6 +3016,7 @@
 
       // Arrangement Switch
       document.getElementById('modeMeadowBtn').addEventListener('click', () => {
+        if (arrangement === 'meadow') return;
         pushHistory();
         arrangement = 'meadow';
         updateArrangementUI();
@@ -3005,6 +3024,7 @@
         globalGrowth = 0; isAutoGrowing = true;
       });
       document.getElementById('modeBouquetBtn').addEventListener('click', () => {
+        if (arrangement === 'bouquet') return;
         pushHistory();
         arrangement = 'bouquet';
         updateArrangementUI();
@@ -3173,7 +3193,7 @@
           title: typeof raw.title === 'string' ? raw.title.trim().slice(0, 24) || 'MAHAL' : 'MAHAL',
           dedication: typeof raw.dedication === 'string' ? raw.dedication.slice(0, 80) : '',
           recipient: typeof raw.recipient === 'string' ? raw.recipient.slice(0, 32) : '',
-          giftDate: (typeof raw.giftDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.giftDate)) ? raw.giftDate : new Date().toISOString().slice(0, 10),
+          giftDate: (typeof raw.giftDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.giftDate)) ? raw.giftDate : new Date().toLocaleDateString('en-CA'),
           theme: THEMES[raw.theme] ? raw.theme : 'mahal',
           mode: VALID_RENDER_MODES.has(raw.mode) ? raw.mode : 'diamond',
           weather: VALID_WEATHERS.has(raw.weather) ? raw.weather : 'clear',
@@ -3211,6 +3231,7 @@
       function applyGardenData(raw) {
         const data = sanitizeGardenData(raw);
         if (!data) return;
+        closeFlowerCard();
         document.getElementById('displayTitle').textContent = data.title;
         document.getElementById('titleInput').value = data.title;
         document.getElementById('displayDedication').textContent = data.dedication;
@@ -3270,7 +3291,7 @@
               species: f.sp, x: f.x, z: f.z, baseY: f.by, height: f.h,
               leanX: f.lx, leanZ: f.lz, tiltX: f.tx, tiltZ: f.tz, yaw: f.y,
               scale: f.sc, colorIdx: f.ci, customHex: f.ch, bloomStage: f.st,
-              secretMsg: f.m, delay: idx * 0.025
+              secretMsg: f.m, delay: Math.min(0.35, idx * 0.025)
             }));
           });
           updateDiscoveryTracker();
@@ -3483,17 +3504,43 @@
         makeWindowDraggable(document.getElementById('studioDrawer'));
         makeWindowDraggable(document.getElementById('exportMenu'));
 
+        const readStore = (key) => {
+          try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+        };
+        const writeStore = (key, value) => {
+          try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+        };
+        const autoSave = () => {
+          if (!isGiftView && flowers.length) writeStore('mahal_auto', serializeGarden());
+        };
+        const enterGiftView = (payload) => {
+          isGiftView = true;
+          document.getElementById('studioBtn').classList.add('hidden');
+          document.getElementById('studioDrawer').classList.add('hidden');
+          applyGardenData(payload);
+          showGiftPresentation();
+        };
+        window.addEventListener('hashchange', () => window.location.reload());
+
         // Check for Studio-Free Shareable Gift Link (#gift=...)
         if (window.location.hash && window.location.hash.startsWith('#gift=')) {
           const payload = decodeGiftPayload(window.location.hash.slice(6));
           if (payload) {
-            isGiftView = true;
-            document.getElementById('studioBtn').classList.add('hidden');
-            document.getElementById('studioDrawer').classList.add('hidden');
-            applyGardenData(payload);
-            showGiftPresentation();
+            writeStore('mahal_gift', payload);
+            enterGiftView(payload);
+          } else {
+            showToast('This gift link is incomplete. Ask for it again.');
           }
+        } else {
+          // Your own edits come first; otherwise reopen the gift you received
+          const own = readStore('mahal_auto');
+          const gift = readStore('mahal_gift');
+          if (own) applyGardenData(own);
+          else if (gift) enterGiftView(gift);
         }
+        setInterval(autoSave, 4000);
+        window.addEventListener('pagehide', autoSave);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });
 
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.register('./sw.js').catch(() => {});
