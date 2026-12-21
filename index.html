@@ -13,11 +13,12 @@
   <meta name="apple-mobile-web-app-title" content="MAHAL" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
 
-  <!-- Fonts & Tailwind CSS -->
+  <!-- Fonts, Tailwind CSS & Lightweight QR Code Generator -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 
   <style>
     :root {
@@ -52,6 +53,14 @@
     }
     canvas:active {
       cursor: grabbing;
+    }
+
+    #qrCanvas {
+      width: 216px;
+      height: 216px;
+      cursor: default;
+      touch-action: auto;
+      image-rendering: pixelated;
     }
 
     .font-display {
@@ -214,7 +223,7 @@
 
   <!-- Gift Presentation Mode Curtain (Shown on #gift=... links or Preview) -->
   <div id="giftOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center text-center px-6 bg-[#050308]/95 backdrop-blur-xl transition-all duration-1000 opacity-0 pointer-events-none">
-    <p id="giftDateLabel" class="text-[11px] uppercase tracking-[0.32em] text-pink-200/70 mb-3">Created December 21, 2026</p>
+    <p id="giftDateLabel" class="text-[11px] uppercase tracking-[0.32em] text-pink-200/70 mb-3">Created December 22, 2026</p>
     <p id="giftForLabel" class="font-serif-soft italic text-lg sm:text-xl text-purple-100/85 mb-2">A living gift for you</p>
     <h2 id="giftTitleLabel" class="font-display title-shimmer text-4xl sm:text-6xl font-bold tracking-[0.32em] pl-[0.32em] mb-4">MAHAL</h2>
     <p id="giftDedicationLabel" class="font-serif-soft italic text-base sm:text-lg text-purple-100/80 max-w-md mb-8">
@@ -232,7 +241,7 @@
       A living garden PSPSPS just for you
     </p>
     <div id="discoveryPill" class="mt-2 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] tracking-wider text-pink-100/90 backdrop-blur-md">
-       <span id="discoveredCount">0</span> / <span id="totalNotesCount">12</span> nyums discovered
+      <span id="discoveredCount">0</span> / <span id="totalNotesCount">12</span> nyums discovered
     </div>
   </header>
 
@@ -496,7 +505,7 @@
       </div>
     </div>
 
-    <!-- Multi-Slot Save, JSON & Shareable Final Gift Link -->
+    <!-- Multi-Slot Save, JSON & Shareable Final Gift Link / QR -->
     <div class="space-y-2 pt-2 border-t border-white/10">
       <div class="flex items-center gap-1.5">
         <select id="saveSlotSelect" class="rounded-xl bg-black/45 border border-white/15 px-2 py-1.5 text-[11px] text-white focus:outline-none">
@@ -515,9 +524,43 @@
         </label>
       </div>
       <button id="shareGiftBtn" class="w-full py-2 rounded-xl bg-gradient-to-r from-pink-500/40 via-purple-500/40 to-sky-500/40 hover:from-pink-500/55 hover:to-sky-500/55 border border-pink-200/40 text-xs font-semibold text-white tracking-wide transition-all">
-        Share bunga awak
+        Share bunga awak (Link & QR)
       </button>
     </div>
+  </aside>
+
+  <!-- Share & QR Code Window (Freely Draggable) -->
+  <aside id="shareModal" class="draggable-window fixed left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-40 w-[calc(100vw-28px)] max-w-xs glass-panel rounded-2xl p-4 space-y-3 opacity-0 pointer-events-none scale-95">
+    <div class="drag-handle flex items-center justify-between pb-2 border-b border-white/10" title="Drag to move • Double-click to reset">
+      <div class="flex items-center gap-1.5">
+        <span class="text-[10px] text-white/35 leading-none select-none">⋮⋮</span>
+        <span class="font-display text-xs font-bold tracking-[0.18em] text-pink-100 uppercase">Share Bunga Awak</span>
+      </div>
+      <button id="closeShareBtn" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center text-xs" title="Close">✕</button>
+    </div>
+
+    <!-- High-Contrast QR Code Container -->
+    <div class="flex flex-col items-center text-center space-y-2">
+      <div id="qrBox" class="bg-white p-3 rounded-2xl shadow-[0_8px_30px_rgba(248,198,255,0.22)]">
+        <canvas id="qrCanvas" width="216" height="216"></canvas>
+      </div>
+      <p id="qrStatusText" class="text-[11px] text-purple-100/80 leading-snug px-1">
+        Scan with any phone camera to open this interactive gift.
+      </p>
+    </div>
+
+    <!-- Share Actions: Copy Link, Download QR Card, Native Share -->
+    <div class="grid grid-cols-2 gap-2 pt-1">
+      <button id="copyShareLinkBtn" class="py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition-colors">
+        Copy Link
+      </button>
+      <button id="downloadQrBtn" class="py-2 rounded-xl bg-pink-500/30 hover:bg-pink-500/45 border border-pink-300/40 text-xs font-medium text-white transition-colors">
+        Save QR Card
+      </button>
+    </div>
+    <button id="nativeShareBtn" class="hidden w-full py-2 rounded-xl bg-gradient-to-r from-pink-500/40 via-purple-500/40 to-sky-500/40 hover:from-pink-500/55 hover:to-sky-500/55 border border-pink-200/40 text-xs font-semibold text-white tracking-wide transition-all">
+      Send via Apps...
+    </button>
   </aside>
 
   <!-- Export Popover Menu (Freely Draggable) -->
@@ -689,6 +732,20 @@
         };
       }
 
+      function bytesToBase64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function base64UrlToBytes(str) {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/').replace(/ /g, '+');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
       function encodeGiftPayload(obj) {
         try {
           const json = JSON.stringify(obj);
@@ -705,6 +762,65 @@
         } catch {
           return null;
         }
+      }
+
+      // Shrink default notes to integer indices & deflate-compress so QR codes stay crisp and scannable
+      function compactGiftData(data) {
+        const copy = Object.assign({}, data);
+        if (!copy.customWrap) delete copy.customWrap;
+        if (!copy.recipient) delete copy.recipient;
+        if (copy.weather === 'clear') delete copy.weather;
+        if (Array.isArray(copy.flowers)) {
+          copy.flowers = copy.flowers.map(f => {
+            const c = Object.assign({}, f);
+            if (!c.ch) delete c.ch;
+            const noteIdx = DEFAULT_NOTES.indexOf(c.m);
+            if (noteIdx >= 0) {
+              delete c.m;
+              c.mi = noteIdx;
+            }
+            return c;
+          });
+        }
+        return copy;
+      }
+
+      async function encodeGiftPayloadAsync(obj) {
+        const compact = compactGiftData(obj);
+        try {
+          if (typeof CompressionStream !== 'undefined') {
+            const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
+            const cs = new CompressionStream('deflate-raw');
+            const writer = cs.writable.getWriter();
+            writer.write(rawBytes);
+            writer.close();
+            const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+            const compressedStr = 'z.' + bytesToBase64Url(compressed);
+            const plainStr = encodeGiftPayload(compact);
+            return compressedStr.length < plainStr.length ? compressedStr : plainStr;
+          }
+        } catch {
+          // Fallback to uncompressed URL-safe base64
+        }
+        return encodeGiftPayload(compact);
+      }
+
+      async function decodeGiftPayloadAsync(str) {
+        if (!str) return null;
+        if (str.startsWith('z.') && typeof DecompressionStream !== 'undefined') {
+          try {
+            const bytes = base64UrlToBytes(str.slice(2));
+            const ds = new DecompressionStream('deflate-raw');
+            const writer = ds.writable.getWriter();
+            writer.write(bytes);
+            writer.close();
+            const text = await new Response(ds.readable).text();
+            return JSON.parse(text);
+          } catch {
+            return null;
+          }
+        }
+        return decodeGiftPayload(str);
       }
 
       const SPECIES_INFO = {
@@ -894,7 +1010,6 @@
         }
         const pal = theme.flowers[fl.colorIdx % theme.flowers.length];
         if (!theme.iridescent) return pal;
-        // Live iridescent hue shift for Holographic Bloom
         const shift = (timeSec * 38 + fl.uid * 47) % 360;
         const m = hslToRgb(shift, 0.85, 0.68);
         const t = hslToRgb((shift + 55) % 360, 0.9, 0.84);
@@ -952,7 +1067,6 @@
       const ctx = canvas.getContext('2d');
 
       const MAX_FLOWERS = 36;
-      const MAX_BURSTS = 180;
       const MAX_SPARKS = 80;
 
       let width = 0, height = 0;
@@ -980,6 +1094,8 @@
       let isTabPaused = false;
       let giftRecipient = '';
       let giftDateStr = new Date().toLocaleDateString('en-CA');
+      let currentShareUrl = '';
+      let currentQrReady = false;
 
       let rotY = 0.25;
       let rotX = 0.22;
@@ -1193,7 +1309,6 @@
         document.getElementById('discoveredCount').textContent = discoveredIds.size;
         document.getElementById('totalNotesCount').textContent = flowers.length;
 
-        // Grand Finale Celebration when all hidden notes are discovered
         if (flowers.length > 0 && discoveredIds.size >= flowers.length && !allDiscoveredCelebrated) {
           allDiscoveredCelebrated = true;
           showToast('All secret notes discovered!');
@@ -1335,7 +1450,6 @@
             groundPts.push({ x, y, z, nx: 0, ny: 1, nz: 0, kind: 'ground', t: 1 - r / maxR });
           }
         }
-        // Soft blades of grass
         const blades = hd ? 95 : 52;
         for (let b = 0; b < blades; b++) {
           const r = Math.sqrt(Math.random()) * 1.24;
@@ -1520,7 +1634,6 @@
         const headG = easeOutBack(clamp((rawG - 0.32) / 0.68, 0, 1));
         const open = clamp(headG * fl.bloomStage, 0.12, 1.15);
 
-        // Independent organic wind response, gusts, stem bending, and gentle petal flutter
         const motionMult = reducedMotion ? 0.15 : 1.0;
         const isHovered = hoveredFlower && hoveredFlower.uid === fl.uid;
         const isDragged = draggingFlower && draggingFlower.uid === fl.uid;
@@ -1537,7 +1650,7 @@
         const pal = getFlowerPalette(fl, theme, timeSec);
         const leafRgb = theme.leaf;
 
-        // Curved Stem (bends quadratically & cubically under stronger gusts)
+        // Curved Stem
         const stemSteps = isHD ? 20 : 12;
         let headX = fl.x, headY = fl.baseY, headZ = fl.z;
         for (let i = 0; i <= stemSteps; i++) {
@@ -1559,7 +1672,6 @@
             );
           }
 
-          // Detailed side leaves & tiny branching bud
           if (stemG > 0.45 && (i === Math.floor(stemSteps * 0.42) || i === Math.floor(stemSteps * 0.68))) {
             const side = i % 2 === 0 ? 1 : -1;
             const lAng = dynamicYaw + side * 1.35;
@@ -1593,7 +1705,7 @@
 
         if (headG <= 0.02) return;
 
-        // Occasional organic petal detachment from bloomed flowers during breeze
+        // Occasional organic petal detachment during breeze
         if (!reducedMotion && open > 0.65 && windStrength > 0.4 && particleDensity > 0.2 && Math.random() < 0.00055 * windStrength * fl.windSens) {
           const idx = Math.floor(Math.random() * fallingPetals.length);
           fallingPetals[idx].x = headX;
@@ -1608,7 +1720,7 @@
         const tx = fl.tiltX + windZ * 1.4;
         const tz = fl.tiltZ - windX * 1.4;
 
-        // 1. Twilight Lavender: tapered conical spike of whorled florets
+        // 1. Twilight Lavender
         if (fl.species === 'lavender') {
           const tiers = isHD ? 15 : 10;
           for (let ti = 0; ti < tiers; ti++) {
@@ -1639,7 +1751,7 @@
           return;
         }
 
-        // 2. Golden Sunflower: rich Fibonacci phyllotaxis seed disc + double-layer golden rays
+        // 2. Golden Sunflower
         if (fl.species === 'sunflower') {
           const discPts = isHD ? 78 : 38;
           for (let i = 0; i < discPts; i++) {
@@ -1648,7 +1760,6 @@
             const a = i * 2.399963;
             const domeY = Math.cos(Math.sqrt(t) * Math.PI * 0.48) * 0.045 * fScale;
             const [wx, wy, wz] = rotateVec(Math.cos(a) * r, domeY, Math.sin(a) * r, tx + 0.35, dynamicYaw, tz);
-            // Dark espresso core fading to warm amber seed ring
             const sr = lerp(52, 138, Math.pow(t, 1.5));
             const sg = lerp(28, 74, Math.pow(t, 1.5));
             const sb = lerp(14, 24, Math.pow(t, 1.5));
@@ -1677,11 +1788,11 @@
           return;
         }
 
-        // 3. Distinct Cupped / Layered Species: Tulip, Rose, Sakura, Peony, Starlight Lily
+        // 3. Cupped / Layered Species: Tulip, Rose, Sakura, Peony, Starlight Lily
         const petalCount =
           fl.species === 'sakura' ? 5 :
           fl.species === 'tulip' || fl.species === 'lily' ? 6 :
-          fl.species === 'rose' ? 14 : 18; // Peony = 18 lush layers
+          fl.species === 'rose' ? 14 : 18;
 
         for (let p = 0; p < petalCount; p++) {
           const isOuter = p >= petalCount * 0.5;
@@ -1695,7 +1806,7 @@
             fl.species === 'lily'   ? 1.48 * open :
             fl.species === 'rose'   ? (0.24 + Math.pow(layerT, 1.15) * 0.88) * open :
             fl.species === 'peony'  ? (0.28 + Math.pow(layerT, 0.9) * 0.95) * open :
-            (0.46 + (isOuter ? 0.24 : 0.08)) * open; // Tulip deep goblet
+            (0.46 + (isOuter ? 0.24 : 0.08)) * open;
 
           const pWidth =
             fl.species === 'lily'   ? 0.29 :
@@ -1711,31 +1822,25 @@
 
           for (let iv = 1; iv <= vStepCount; iv++) {
             const v = iv / vStepCount;
-            // Species-distinct silhouette profile
             let rProfile, hProfile;
             if (fl.species === 'tulip') {
-              // Deep goblet cup: swells wide in middle, curves gracefully inward at the rim
               const goblet = Math.sin(v * Math.PI * 0.82) * (1 - 0.18 * Math.pow(v, 3));
               rProfile = (0.035 + goblet * 0.21 * flare) * fScale;
               hProfile = Math.pow(v, 0.84) * pHeight * fScale;
             } else if (fl.species === 'rose') {
-              // Tight inner swirl, outward-curled upper rim on outer petals
               const curlOut = Math.pow(v, 3.2) * 0.11 * layerT * open;
               rProfile = (0.025 + Math.sin(v * Math.PI * 0.78) * 0.16 * flare + curlOut) * fScale;
               hProfile = (Math.pow(v, 0.82) * pHeight - curlOut * 0.35) * fScale;
             } else if (fl.species === 'lily') {
-              // Long dramatic outward-arching reflexed star tepals
               const arch = Math.pow(v, 0.75) * 0.28 * flare;
               const reflex = Math.pow(v, 3.0) * 0.19 * open;
               rProfile = (0.03 + arch) * fScale;
               hProfile = (Math.sin(v * Math.PI * 0.68) * pHeight - reflex) * fScale;
             } else if (fl.species === 'peony') {
-              // Lush ruffled dome with organic wave edges
               const ruffle = Math.sin(v * 9 + p * 1.7) * 0.015;
               rProfile = (0.03 + Math.sin(v * Math.PI * 0.86) * 0.21 * flare + ruffle) * fScale;
               hProfile = (Math.pow(v, 0.85) * pHeight * (1.06 - layerT * 0.24)) * fScale;
             } else {
-              // Sakura: wide, flat-cupped delicate blossom
               rProfile = (0.03 + Math.pow(v, 0.78) * 0.22 * flare) * fScale;
               hProfile = Math.sin(v * Math.PI * 0.55) * pHeight * fScale;
             }
@@ -1745,7 +1850,6 @@
               const env = Math.sin(v * Math.PI);
               if (env < 0.08) continue;
 
-              // Crisp Sakura V-notch at petal tip
               if (fl.species === 'sakura' && v > 0.78 && Math.abs(u) < (v - 0.78) * 1.45) continue;
 
               const ang = baseAngle + u * pWidth * Math.pow(env, 0.55);
@@ -1770,7 +1874,6 @@
                 cb = lerp(pal.mid[2], pal.tip[2], kt);
               }
 
-              // Occasional shimmering water droplet on petal
               const isDroplet = isHD && p % 3 === 0 && iv === Math.floor(vStepCount * 0.62) && iu === Math.floor(uStepCount * 0.5);
               if (isDroplet) {
                 plot3D(headX + wx, headY + wy + 0.006, headZ + wz, 0, 1, 0.4, 245, 252, 255, 1.4, 2);
@@ -1781,7 +1884,7 @@
           }
         }
 
-        // Glowing golden stamen core (extended slender filaments for Starlight Lily)
+        // Glowing golden stamen core
         const stamenCount = fl.species === 'lily' ? 6 : 5;
         for (let s = 0; s < stamenCount; s++) {
           const sa = (s / stamenCount) * TAU;
@@ -1814,7 +1917,7 @@
 
         const dt = Math.min((now - lastTime) * 0.001, 0.05);
         lastTime = now;
-        const dt60 = dt * 60; // Normalizes all particle speeds across 60Hz, 120Hz, 144Hz
+        const dt60 = dt * 60;
         const timeSec = now * 0.001;
 
         // Rolling FPS monitor & Auto-Quality safeguard
@@ -1879,7 +1982,6 @@
         panX = lerp(panX, targetPanX, ease);
         panY = lerp(panY, targetPanY, ease);
 
-        // Smooth per-flower pulse & newly planted growth
         for (let i = 0; i < flowers.length; i++) {
           const fl = flowers[i];
           fl.pulse = Math.max(0, fl.pulse - dt * 2.4);
@@ -1908,7 +2010,6 @@
         cosY = Math.cos(rotY); sinY = Math.sin(rotY);
         cosX = Math.cos(rotX); sinX = Math.sin(rotX);
 
-        // 3D Deep-Space Starfield rotating in true parallax with your orbit
         const starVisibility = themeKey === 'daylight' ? 0.18 : 0.85;
         const starFov = Math.min(width, height) * 0.92;
         for (let i = 0; i < spaceStars.length; i++) {
@@ -1931,7 +2032,6 @@
           ctx.fill();
         }
 
-        // Occasional delicate shooting star across the cosmic backdrop
         if (themeKey !== 'daylight' && Math.random() < dt * 0.22 && shootingStars.length < 2) {
           shootingStars.push({
             x: randRange(width * 0.1, width * 0.9),
@@ -2095,7 +2195,6 @@
                 ctx.fillRect(px + 0.5, py + 0.5, cell * 0.45, cell * 0.45);
               }
             } else {
-              // Ember mode
               ctx.fillStyle = `rgb(${r},${g},${b})`;
               ctx.beginPath();
               ctx.arc(px + cell * 0.5, py + cell * 0.5, cell * 0.56, 0, TAU);
@@ -2104,7 +2203,7 @@
           }
         }
 
-        // 6. Floating Fireflies (Curious Toward Pointer), Celestial Orbit Rings, Falling Petals, Bursts & Ripples
+        // 6. Floating Fireflies, Celestial Orbit Rings, Falling Petals, Weather, Bursts & Ripples
         const activeOrbitCount = Math.floor(orbitDust.length * clamp(particleDensity, 0, 1.5));
         for (let i = 0; i < Math.min(activeOrbitCount, orbitDust.length); i++) {
           const od = orbitDust[i];
@@ -2214,7 +2313,6 @@
           ctx.restore();
         }
 
-        // Weather Overlay (Gentle Rain, Morning Mist, Soft Snowfall)
         if (weatherMode === 'mist') {
           const mistGrad = ctx.createLinearGradient(0, height * 0.45, 0, height);
           mistGrad.addColorStop(0, 'rgba(225, 232, 255, 0)');
@@ -2283,13 +2381,11 @@
       // =========================================================================
       // 7. INTERACTION: ORBIT, 3D FLOWER DRAG, EXACT RAY-PLANE PLANTING
       // =========================================================================
-      // Exact ray-plane intersection: converts screen (sx, sy) onto world horizontal plane y = planeY
       function screenToPlane3D(sx, sy, planeY) {
         const vx = (sx - cxScreen) / fov;
         const vy = -(sy - cyScreen) / fov;
-        const vz = -1; // View ray in camera space points along -Z from (0, 0, camDist)
+        const vz = -1;
 
-        // Inverse rotate camera origin (0, 0, camDist) and ray direction (vx, vy, vz) by (-rotX, -rotY)
         const invRot = (x, y, z) => {
           const y1 = y * cosX + z * sinX;
           const z1 = -y * sinX + z * cosX;
@@ -2549,6 +2645,11 @@
         card.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
       }
 
+      function closeShareModal() {
+        const modal = document.getElementById('shareModal');
+        modal.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+      }
+
       let panDrag = false, lastMidX = 0, lastMidY = 0;
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -2559,7 +2660,6 @@
           lastX = downX = e.clientX;
           lastY = downY = e.clientY;
 
-          // Individual 3D flower dragging when Drag Flowers Mode is on or Shift is held
           if (!isGiftView && (moveFlowerMode || e.shiftKey)) {
             let hit = null, bestD = Infinity;
             for (const fl of flowers) {
@@ -2585,7 +2685,7 @@
           pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           lastMidX = (pts[0].x + pts[1].x) / 2;
           lastMidY = (pts[0].y + pts[1].y) / 2;
-          downX = -9999; // a two-finger gesture is never a tap
+          downX = -9999;
         }
       });
 
@@ -2607,7 +2707,6 @@
         }
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        // Dragging an individual flower in 3D space
         if (draggingFlower) {
           const planeY = draggingFlower.baseY + draggingFlower.height * 0.75;
           const pos3D = screenToPlane3D(e.clientX, e.clientY, planeY);
@@ -2709,7 +2808,6 @@
             if (nowT - lastTapTime < 340 && e.clientY > height * 0.48) {
               plantFlowerAtScreen(e.clientX, e.clientY);
             } else if (e.clientY < height * 0.44 && themeKey !== 'daylight') {
-              // Tap the starry sky to launch a wish shooting star
               const dir = e.clientX > width * 0.5 ? -1 : 1;
               shootingStars.push({
                 x: e.clientX,
@@ -2742,7 +2840,7 @@
       }, { passive: false });
 
       // =========================================================================
-      // 8. UI CONTROLS, BOUQUET STUDIO, PRESETS, GIFT LINKS & EXPORTS
+      // 8. UI CONTROLS, BOUQUET STUDIO, QR SHARE MODAL, PRESETS & EXPORTS
       // =========================================================================
       function updateArrangementUI() {
         const isBouquet = arrangement === 'bouquet';
@@ -2775,6 +2873,7 @@
       });
 
       document.getElementById('closeCardBtn').addEventListener('click', closeFlowerCard);
+      document.getElementById('closeShareBtn').addEventListener('click', closeShareModal);
       document.getElementById('prevFlowerBtn').addEventListener('click', () => focusFlowerByOffset(-1));
       document.getElementById('nextFlowerBtn').addEventListener('click', () => focusFlowerByOffset(1));
       document.getElementById('toggleEditFlowerBtn').addEventListener('click', () => {
@@ -2959,6 +3058,7 @@
         else if (k === '0') recenterView();
         else if (k === 'escape') {
           closeFlowerCard();
+          closeShareModal();
           ['studioDrawer', 'exportMenu'].forEach(id => document.getElementById(id).classList.add('opacity-0', 'pointer-events-none', 'translate-y-3'));
         }
         else if (k === '+' || k === '=') zoomAt(targetZoom * 1.15, width / 2, height / 2);
@@ -3011,6 +3111,7 @@
             document.getElementById(id).classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
           });
           closeFlowerCard();
+          closeShareModal();
         }
       });
 
@@ -3207,23 +3308,29 @@
           flowers: []
         };
         if (Array.isArray(raw.flowers)) {
-          out.flowers = raw.flowers.slice(0, MAX_FLOWERS).map((f, idx) => ({
-            sp: SPECIES_INFO[f && f.sp] ? f.sp : SPECIES_LIST[idx % SPECIES_LIST.length],
-            x: safeNum(f && f.x, -1.25, 1.25, 0),
-            z: safeNum(f && f.z, -1.25, 1.25, 0),
-            by: safeNum(f && f.by, -1.2, 0.5, out.arrangement === 'bouquet' ? -0.34 : -0.78),
-            h: safeNum(f && f.h, 0.45, 1.65, 1.05),
-            lx: safeNum(f && f.lx, -0.75, 0.75, 0),
-            lz: safeNum(f && f.lz, -0.75, 0.75, 0),
-            tx: safeNum(f && f.tx, -0.8, 0.8, 0),
-            tz: safeNum(f && f.tz, -0.8, 0.8, 0),
-            y: safeNum(f && f.y, -TAU, TAU, 0),
-            sc: safeNum(f && f.sc, 0.55, 1.5, 0.95),
-            ci: Math.abs(Math.floor(safeNum(f && f.ci, 0, 20, idx % 5))),
-            ch: (f && typeof f.ch === 'string' && HEX_RE.test(f.ch)) ? f.ch : null,
-            st: safeNum(f && f.st, 0.25, 1.15, 0.9),
-            m: (f && typeof f.m === 'string' && f.m.trim()) ? f.m.trim().slice(0, 180) : DEFAULT_NOTES[idx % DEFAULT_NOTES.length]
-          }));
+          out.flowers = raw.flowers.slice(0, MAX_FLOWERS).map((f, idx) => {
+            const noteFromIdx = (f && typeof f.mi === 'number' && DEFAULT_NOTES[f.mi]) ? DEFAULT_NOTES[f.mi] : null;
+            const noteText = (f && typeof f.m === 'string' && f.m.trim())
+              ? f.m.trim().slice(0, 180)
+              : (noteFromIdx || DEFAULT_NOTES[idx % DEFAULT_NOTES.length]);
+            return {
+              sp: SPECIES_INFO[f && f.sp] ? f.sp : SPECIES_LIST[idx % SPECIES_LIST.length],
+              x: safeNum(f && f.x, -1.25, 1.25, 0),
+              z: safeNum(f && f.z, -1.25, 1.25, 0),
+              by: safeNum(f && f.by, -1.2, 0.5, out.arrangement === 'bouquet' ? -0.34 : -0.78),
+              h: safeNum(f && f.h, 0.45, 1.65, 1.05),
+              lx: safeNum(f && f.lx, -0.75, 0.75, 0),
+              lz: safeNum(f && f.lz, -0.75, 0.75, 0),
+              tx: safeNum(f && f.tx, -0.8, 0.8, 0),
+              tz: safeNum(f && f.tz, -0.8, 0.8, 0),
+              y: safeNum(f && f.y, -TAU, TAU, 0),
+              sc: safeNum(f && f.sc, 0.55, 1.5, 0.95),
+              ci: Math.abs(Math.floor(safeNum(f && f.ci, 0, 20, idx % 5))),
+              ch: (f && typeof f.ch === 'string' && HEX_RE.test(f.ch)) ? f.ch : null,
+              st: safeNum(f && f.st, 0.25, 1.15, 0.9),
+              m: noteText
+            };
+          });
         }
         return out;
       }
@@ -3370,16 +3477,191 @@
         showToast(ok ? 'Final Gift Link copied!' : 'Copy failed — try again');
       }
 
-      document.getElementById('shareGiftBtn').addEventListener('click', () => {
-        const encoded = encodeGiftPayload(serializeGarden());
-        const base = window.location.href.split('#')[0];
-        const shareUrl = `${base}#gift=${encoded}`;
-        if (navigator.share) {
-          navigator.share({ title: document.getElementById('displayTitle').textContent, url: shareUrl })
-            .catch((err) => { if (err.name !== 'AbortError') copyTextFallback(shareUrl); });
-        } else {
-          copyTextFallback(shareUrl);
+      // Render crisp scannable QR code onto #qrCanvas
+      function drawQrToCanvas(url) {
+        const qrCanvas = document.getElementById('qrCanvas');
+        const qctx = qrCanvas.getContext('2d');
+        const statusEl = document.getElementById('qrStatusText');
+        const dlBtn = document.getElementById('downloadQrBtn');
+        const qrBox = document.getElementById('qrBox');
+
+        currentQrReady = false;
+
+        if (typeof window.qrcode !== 'function') {
+          qrBox.classList.add('hidden');
+          dlBtn.disabled = true;
+          dlBtn.classList.add('opacity-40');
+          statusEl.textContent = 'QR generator needs internet once to load. You can still copy or send the link below.';
+          return;
         }
+
+        try {
+          // Use Level M when short for extra scan resilience, Level L when longer
+          const ecLevel = url.length < 900 ? 'M' : 'L';
+          const qr = window.qrcode(0, ecLevel);
+          qr.addData(url, 'Byte');
+          qr.make();
+
+          const count = qr.getModuleCount();
+          const quiet = 2; // Extra white quiet zone inside canvas
+          const totalModules = count + quiet * 2;
+          const targetPx = 432; // 2x crisp internal resolution for 216px display
+          const modSize = Math.max(2, Math.floor(targetPx / totalModules));
+          const canvasSize = modSize * totalModules;
+
+          qrCanvas.width = canvasSize;
+          qrCanvas.height = canvasSize;
+          qctx.fillStyle = '#ffffff';
+          qctx.fillRect(0, 0, canvasSize, canvasSize);
+
+          qctx.fillStyle = '#12081c';
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) {
+                qctx.fillRect((c + quiet) * modSize, (r + quiet) * modSize, modSize, modSize);
+              }
+            }
+          }
+
+          qrBox.classList.remove('hidden');
+          dlBtn.disabled = false;
+          dlBtn.classList.remove('opacity-40');
+          currentQrReady = true;
+
+          const rec = giftRecipient.trim();
+          statusEl.textContent = rec
+            ? `Scan with any phone camera to open ${rec}'s interactive gift.`
+            : 'Scan with any phone camera to open this interactive gift.';
+        } catch {
+          qrBox.classList.add('hidden');
+          dlBtn.disabled = true;
+          dlBtn.classList.add('opacity-40');
+          statusEl.textContent = 'This garden has too many custom notes for one QR code — use Copy Link or shorten a few notes.';
+        }
+      }
+
+      // Open Share & QR Modal when clicking "Share bunga awak"
+      document.getElementById('shareGiftBtn').addEventListener('click', async () => {
+        const encoded = await encodeGiftPayloadAsync(serializeGarden());
+        const base = window.location.href.split('#')[0];
+        currentShareUrl = `${base}#gift=${encoded}`;
+
+        drawQrToCanvas(currentShareUrl);
+
+        const nativeBtn = document.getElementById('nativeShareBtn');
+        nativeBtn.classList.toggle('hidden', !navigator.share);
+
+        const modal = document.getElementById('shareModal');
+        topWindowZ += 1;
+        modal.style.zIndex = topWindowZ;
+        modal.classList.remove('opacity-0', 'pointer-events-none', 'scale-95');
+      });
+
+      document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+        if (!currentShareUrl) return;
+        copyTextFallback(currentShareUrl);
+      });
+
+      document.getElementById('nativeShareBtn').addEventListener('click', () => {
+        if (!currentShareUrl) return;
+        if (navigator.share) {
+          navigator.share({
+            title: document.getElementById('displayTitle').textContent || 'MAHAL',
+            text: document.getElementById('displayDedication').textContent || 'A living 3D flower garden for you',
+            url: currentShareUrl
+          }).catch((err) => {
+            if (err && err.name !== 'AbortError') copyTextFallback(currentShareUrl);
+          });
+        } else {
+          copyTextFallback(currentShareUrl);
+        }
+      });
+
+      // Download styled printable/shareable QR Gift Card PNG
+      document.getElementById('downloadQrBtn').addEventListener('click', () => {
+        if (!currentQrReady) return;
+        const qrCanvas = document.getElementById('qrCanvas');
+        const cardW = 720, cardH = 920;
+        const out = document.createElement('canvas');
+        out.width = cardW;
+        out.height = cardH;
+        const octx = out.getContext('2d');
+
+        // Deep cosmic twilight gradient background matching current theme
+        const theme = THEMES[themeKey];
+        const bg = octx.createLinearGradient(0, 0, 0, cardH);
+        bg.addColorStop(0, theme.skyTop);
+        bg.addColorStop(1, theme.skyBot);
+        octx.fillStyle = bg;
+        octx.fillRect(0, 0, cardW, cardH);
+
+        // Soft glowing aura behind QR
+        const glow = octx.createRadialGradient(cardW / 2, 460, 40, cardW / 2, 460, 340);
+        glow.addColorStop(0, theme.aura);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        octx.fillStyle = glow;
+        octx.fillRect(0, 0, cardW, cardH);
+
+        // Subtle outer border
+        octx.strokeStyle = 'rgba(255, 224, 248, 0.24)';
+        octx.lineWidth = 2;
+        octx.strokeRect(24, 24, cardW - 48, cardH - 48);
+
+        // Title & Dedication
+        const titleTxt = (document.getElementById('displayTitle').textContent || 'MAHAL').trim();
+        const dedTxt = (document.getElementById('displayDedication').textContent || '').trim();
+        const recTxt = giftRecipient.trim();
+
+        octx.textAlign = 'center';
+        octx.fillStyle = '#fff5ea';
+        octx.font = '700 44px Cinzel, Georgia, serif';
+        octx.fillText(titleTxt.split('').join(' '), cardW / 2, 112);
+
+        if (recTxt) {
+          octx.fillStyle = 'rgba(248, 198, 255, 0.9)';
+          octx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
+          octx.fillText(`For ${recTxt}`, cardW / 2, 156);
+        }
+
+        // White rounded QR frame
+        const qrBoxSize = 460;
+        const qrX = (cardW - qrBoxSize) / 2;
+        const qrY = 200;
+        const rad = 28;
+        octx.fillStyle = '#ffffff';
+        octx.beginPath();
+        octx.moveTo(qrX + rad, qrY);
+        octx.lineTo(qrX + qrBoxSize - rad, qrY);
+        octx.quadraticCurveTo(qrX + qrBoxSize, qrY, qrX + qrBoxSize, qrY + rad);
+        octx.lineTo(qrX + qrBoxSize, qrY + qrBoxSize - rad);
+        octx.quadraticCurveTo(qrX + qrBoxSize, qrY + qrBoxSize, qrX + qrBoxSize - rad, qrY + qrBoxSize);
+        octx.lineTo(qrX + rad, qrY + qrBoxSize);
+        octx.quadraticCurveTo(qrX, qrY + qrBoxSize, qrX, qrY + qrBoxSize - rad);
+        octx.lineTo(qrX, qrY + rad);
+        octx.quadraticCurveTo(qrX, qrY, qrX + rad, qrY);
+        octx.closePath();
+        octx.fill();
+
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(qrCanvas, qrX + 24, qrY + 24, qrBoxSize - 48, qrBoxSize - 48);
+        octx.imageSmoothingEnabled = true;
+
+        // Dedication & Scan Prompt
+        if (dedTxt) {
+          octx.fillStyle = 'rgba(245, 236, 255, 0.92)';
+          octx.font = 'italic 26px "Cormorant Garamond", Georgia, serif';
+          octx.fillText(dedTxt.slice(0, 56), cardW / 2, 740);
+        }
+
+        octx.fillStyle = 'rgba(248, 198, 255, 0.72)';
+        octx.font = '500 17px Inter, sans-serif';
+        octx.fillText('SCAN TO OPEN YOUR LIVING 3D GARDEN', cardW / 2, 810);
+
+        const a = document.createElement('a');
+        a.download = `${titleTxt.toLowerCase().replace(/\s+/g, '-')}-qr-gift.png`;
+        a.href = out.toDataURL('image/png');
+        a.click();
+        showToast('Saved QR Gift Card!');
       });
 
       // Exports: HD PNG, 512px App Icon, 5s WebM Video
@@ -3432,7 +3714,6 @@
           showToast('Video recording unsupported here');
           return;
         }
-        // Detect best supported video codec instead of assuming WebM
         const candidates = [
           { mime: 'video/webm;codecs=vp9', ext: 'webm' },
           { mime: 'video/webm;codecs=vp8', ext: 'webm' },
@@ -3489,7 +3770,7 @@
       // =========================================================================
       window.addEventListener('resize', resize);
 
-      window.onload = function () {
+      window.onload = async function () {
         resize();
         buildGroundAndGrass(isHD);
         buildBouquetWrapGeometry(isHD);
@@ -3503,6 +3784,7 @@
         makeWindowDraggable(document.getElementById('flowerCard'));
         makeWindowDraggable(document.getElementById('studioDrawer'));
         makeWindowDraggable(document.getElementById('exportMenu'));
+        makeWindowDraggable(document.getElementById('shareModal'));
 
         const readStore = (key) => {
           try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -3522,9 +3804,9 @@
         };
         window.addEventListener('hashchange', () => window.location.reload());
 
-        // Check for Studio-Free Shareable Gift Link (#gift=...)
+        // Check for Studio-Free Shareable Gift Link (#gift=...) — supports both compressed & legacy links
         if (window.location.hash && window.location.hash.startsWith('#gift=')) {
-          const payload = decodeGiftPayload(window.location.hash.slice(6));
+          const payload = await decodeGiftPayloadAsync(window.location.hash.slice(6));
           if (payload) {
             writeStore('mahal_gift', payload);
             enterGiftView(payload);
@@ -3532,7 +3814,6 @@
             showToast('This gift link is incomplete. Ask for it again.');
           }
         } else {
-          // Your own edits come first; otherwise reopen the gift you received
           const own = readStore('mahal_auto');
           const gift = readStore('mahal_gift');
           if (own) applyGardenData(own);
