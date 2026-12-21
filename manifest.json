@@ -1,0 +1,18 @@
+{
+  "name": "MAHAL — Interactive Flower Garden",
+  "short_name": "MAHAL",
+  "description": "A living 3D bioluminescent flower garden made just for you.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050308",
+  "theme_color": "#050308",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
